@@ -6,10 +6,8 @@ export type Network = z.infer<typeof networks>;
 export type Session = { shop: string; token: string; until: number };
 export type Product = {
   handle: string;
-  title: string;
   onlineStoreUrl: string | null;
   status: string;
-  featuredImage?: { url: string } | null;
   variants: { nodes: { id: string; availableForSale: boolean }[]; pageInfo: { hasNextPage: boolean } };
 };
 export type Ad = {
@@ -23,10 +21,10 @@ export type Ad = {
   landing_urls: string[];
 };
 export type Discount = { codeDiscount: { status?: string; endsAt?: string | null } };
-export const fields =
-  'handle title status onlineStoreUrl featuredImage { url } variants(first: 30) { nodes { id availableForSale } pageInfo { hasNextPage } }';
+const fields =
+  'handle status onlineStoreUrl variants(first: 30) { nodes { id availableForSale } pageInfo { hasNextPage } }';
 
-export async function query<T>(
+async function query<T>(
   s: Session,
   query: string,
   variables: Record<string, string> = {},
@@ -194,68 +192,18 @@ export async function inspect(s: Session, ads: Ad[], hosts: string[]) {
   });
 }
 
-export function campaign(provider: Network, account_id: string, product: Product, budget: string) {
-  if (availability(product) || !/^\d{1,7}(\.\d{1,2})?$/.test(budget) || Number(budget) <= 0)
-    throw Error('Invalid campaign');
-  const name = 'Shopify · ' + product.title.slice(0, 62) + ' · ' + product.handle.slice(0, 40);
-  const cents = Math.round(Number(budget) * 100);
-  if (provider === 'meta')
-    return {
-      account_id,
-      name,
-      objective: 'OUTCOME_TRAFFIC',
-      status: 'PAUSED',
-      daily_budget_cents: cents,
-      special_ad_categories: [],
-    };
-  if (provider === 'tiktok')
-    return {
-      account_id,
-      campaign_name: name,
-      objective_type: 'TRAFFIC',
-      operation_status: 'DISABLE',
-      budget_mode: 'BUDGET_MODE_DAY',
-      budget: Number(budget),
-    };
-  return {
-    account_id,
-    name,
-    status: 'PAUSED',
-    daily_budget_micros: cents * 10000,
-    channel_type: 'SEARCH',
-    bidding_strategy: 'MAXIMIZE_CLICKS',
-  };
-}
-
 export const shopCookie = '__Host-adport-catalog';
 
 export const binding = (user: string, project: string) => [shopCookie, user, project].join(':');
 
 const id = z.string().min(1).max(256);
 const account = { provider: networks, account: id };
-const pending = id.optional();
 export const schema = z.intersection(
   z.object({ project: id, shop: id }),
   z.discriminatedUnion('action', [
     z.object({ action: z.literal('disconnect') }),
-    z.object({ action: z.literal('load'), search: z.string().max(80) }),
+    z.object({ action: z.literal('load') }),
     z.object({ action: z.literal('scan'), ...account }),
-    z.object({
-      action: z.literal('pause'),
-      ...account,
-      ad: id,
-      group: id.optional(),
-      campaign: id.optional(),
-      pending,
-    }),
-    z.object({
-      action: z.literal('campaign'),
-      ...account,
-      category: z.literal('none').optional(),
-      handle: id,
-      budget: z.string().regex(/^\d{1,7}(\.\d{1,2})?$/),
-      pending,
-    }),
   ]),
 );
 
@@ -265,20 +213,11 @@ export async function readStore(
   call: (name: 'accounts_list' | 'ads_list', args: Record<string, unknown>) => Promise<unknown>,
 ) {
   if (input.action === 'load') {
-    const term = input.search.replace(/[^\p{L}\p{N} -]/gu, ' ').trim();
-    const catalog = await query<{ products: { nodes: Product[]; pageInfo: { hasNextPage: boolean } } }>(
-      s,
-      'query($search:String!){products(first:24,query:$search){nodes{' +
-        fields +
-        '} pageInfo{hasNextPage}}}',
-      { search: 'status:active' + (term ? ' AND title:"' + term + '"' : '') },
-    );
     const { accounts, errors } = (await call('accounts_list', { continue_on_error: true })) as {
       accounts: { id: string; name: string; provider: string; currency?: string }[];
       errors: unknown[];
     };
     return {
-      ...catalog.products,
       accounts: accounts.filter((a) => networks.safeParse(a.provider).success),
       partial: !!errors.length,
     };

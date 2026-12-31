@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   availability,
-  campaign,
+  schema,
+  readStore,
   discountProblem,
   inspect,
   targets,
@@ -11,7 +12,6 @@ import {
 
 const product: Product = {
   handle: 'bag',
-  title: 'Bag',
   onlineStoreUrl: 'https://store.example/products/bag',
   status: 'ACTIVE',
   variants: {
@@ -77,22 +77,7 @@ it('uses Shopify Admin variables, deduplicates checks, and reports expired codes
   expect(discountProblem(null)).toBe('Code not found');
   expect(discountProblem({ codeDiscount: { status: 'SCHEDULED' } })).toBe('Not active yet');
 });
-it('creates paused payloads in provider units and refuses unavailable products', () => {
-  expect(campaign('google', 'a', product, '19.99')).toMatchObject({
-    daily_budget_micros: 19990000,
-    status: 'PAUSED',
-  });
-  expect(campaign('meta', 'a', product, '19.99')).toMatchObject({
-    daily_budget_cents: 1999,
-    status: 'PAUSED',
-  });
-  expect(campaign('tiktok', 'a', product, '19.99')).toMatchObject({
-    budget: 19.99,
-    operation_status: 'DISABLE',
-  });
-  expect(() => campaign('google', 'a', { ...product, status: 'DRAFT' }, '5')).toThrow();
-});
-it('separates unconfirmed links from pause suggestions', async () => {
+it('separates unconfirmed links from confirmed problems', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ data: { r0: null, r1: null } })));
   const rows = await inspect(
     { shop: 'sample.myshopify.com', token: 'demo', until: Date.now() + 9999 },
@@ -101,4 +86,20 @@ it('separates unconfirmed links from pause suggestions', async () => {
   );
   expect(rows[0]?.confirmed).toBe(false);
   expect(rows[0]?.issues).toHaveLength(2);
+});
+
+it('only reads accounts until a merchant requests a scan', async () => {
+  const session = { shop: 'demo.myshopify.com', token: 'sample', until: Date.now() + 10000 };
+  const input = { project: 'p', shop: session.shop };
+  for (const action of ['pause', 'campaign']) {
+    expect(schema.safeParse({ ...input, action, provider: 'google', account: 'a', ad: '1', handle: 'bag', budget: '25' }).success).toBe(false);
+  }
+  const call = vi.fn().mockResolvedValue({ accounts: [{ provider: 'google' }, { provider: 'unsupported' }], errors: [1] });
+  const fetcher = vi.fn();
+  vi.stubGlobal('fetch', fetcher);
+  expect(await readStore(session, { ...input, action: 'load' }, call)).toEqual({
+    accounts: [{ provider: 'google' }], partial: true,
+  });
+  expect(call).toHaveBeenCalledWith('accounts_list', { continue_on_error: true });
+  expect(fetcher).not.toHaveBeenCalled();
 });
