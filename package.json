@@ -1,0 +1,29 @@
+{
+  "name": "@adport/integrations",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./shopify": "./hosted/shopify.ts",
+    "./commerce": "./hosted/commerce.ts",
+    "./summary": "./hosted/summary.ts",
+    "./slack": "./hosted/messages.ts",
+    "./report": "./integrations/shared/report.mjs",
+    "./teams": "./hosted/teams.tsx",
+    "./workspace": "./hosted/workspace.tsx"
+  },
+  "peerDependencies": {
+    "zod": "^4.6.7",
+    "react": "^19.0.0",
+    "@microsoft/teams-js": "^2.60.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "@types/react": "^19.3.4"
+  },
+  "scripts": {
+    "test": "tsc -p hosted --noEmit && vitest run hosted && node integrations/check.mjs"
+  }
+}

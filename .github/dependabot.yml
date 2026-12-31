@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /
+      - /integrations/reporting/apify
+      - /integrations/automation/activepieces
+      - /integrations/raycast
+      - /integrations/automation/zapier
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    labels: [dependencies]
+    groups:
+      integrations:
+        update-types: [minor, patch]
