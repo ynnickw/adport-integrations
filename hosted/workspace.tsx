@@ -31,6 +31,30 @@ const examples: Scan = {
   })),
 };
 const brands = { google: 'Google', meta: 'Meta', tiktok: 'TikTok' };
+function Sample({ Button, styles }: Pick<Controls, 'Button'> & { styles: Record<string, string> }) {
+  const [result, setResult] = useState<Scan>();
+  return (
+    <>
+      <p>Try fictional ads and products. This sample never contacts Shopify or an ad account.</p>
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        const fixed = new FormData(event.currentTarget).get('scenario') === 'fixed';
+        setResult(fixed ? { ...examples, rows: examples.rows.map(row => ({ ...row, issues: [] })) } : examples);
+      }}>
+        <label>
+          Sample store
+          <select name="scenario" onChange={() => setResult(undefined)}>
+            <option value="sale">Winter sale</option>
+            <option value="fixed">After fixing the links, stock and code</option>
+          </select>
+        </label>
+        <Button className="button" type="submit">Check sample ads</Button>
+      </form>
+      <div aria-live="polite">{result && <Findings scan={result} styles={styles} />}</div>
+    </>
+  );
+}
+
 export function Workspace({
   shop,
   project,
@@ -44,7 +68,7 @@ export function Workspace({
 }) {
   const [accountsResult, setAccounts] = useState<Accounts>(),
     [index, setIndex] = useState(0),
-    [scan, setScan] = useState<Scan | undefined>(demo ? examples : undefined);
+    [scan, setScan] = useState<Scan>();
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
     [error, setError] = useState('');
@@ -82,7 +106,6 @@ export function Workspace({
       setMessage('Last checked at ' + new Date().toLocaleTimeString());
     });
   }
-  const issues = scan?.rows.filter((row) => row.issues.length) || [];
   return (
     <div aria-busy={busy}>
       <section>
@@ -104,7 +127,7 @@ export function Workspace({
           )}
         </header>
         {demo ? (
-          <p>Fictional ads and products. No changes will be made.</p>
+          <Sample Button={Button} styles={styles} />
         ) : (
           <>
             {accountsResult?.partial && <p role="alert">Some ad accounts could not be loaded.</p>}
@@ -139,7 +162,12 @@ export function Workspace({
                 </Button>
               </form>
             ) : (
-              accountsResult && <a href="/dashboard/accounts">Connect a Google, Meta or TikTok ad account →</a>
+              accountsResult && (
+                <>
+                  <a href="/dashboard/accounts">Connect a Google, Meta or TikTok ad account →</a>
+                  <Sample Button={Button} styles={styles} />
+                </>
+              )
             )}
             <p>
               Checks up to 100 ads per scan, including direct product links, variant availability and explicit
@@ -150,29 +178,34 @@ export function Workspace({
         {busy && <p role="status">Working…</p>}
         {error && <p role="alert">{error}</p>}
         {message && <p role="status">{message}</p>}
-        {scan && (
-          <>
-            <h3>{issues.length} ads to review</h3>
-            <p>
-              {scan.rows.length} enabled ads · {scan.rows.reduce((n, r) => n + r.skipped, 0)} unverified or
-              missing links · {scan.omitted} inactive or unreadable ads
-              {scan.truncated ? ' · Partial scan, more ads available' : ''}
-            </p>
-            {issues.map((r) => (
-              <div key={[r.id, r.group].join(':')} className={styles.row}>
-                <div>
-                  <strong>{r.name}</strong>
-                  {r.issues.map((x) => (
-                    <p key={x} className={styles.issue}>
-                      {x}
-                    </p>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </>
-        )}
+        {!demo && scan && <Findings scan={scan} styles={styles} />}
       </section>
     </div>
+  );
+}
+
+function Findings({ scan, styles }: { scan: Scan; styles: Record<string, string> }) {
+  const issues = scan.rows.filter(row => row.issues.length);
+  return (
+    <>
+      <h3>{issues.length} ads to review</h3>
+      <p>
+        {scan.rows.length} enabled ads · {scan.rows.reduce((n, r) => n + r.skipped, 0)} unverified or
+        missing links · {scan.omitted} inactive or unreadable ads
+        {scan.truncated ? ' · Partial scan, more ads available' : ''}
+      </p>
+      {issues.map((r) => (
+        <div key={[r.id, r.group].join(':')} className={styles.row}>
+          <div>
+            <strong>{r.name}</strong>
+            {r.issues.map((x) => (
+              <p key={x} className={styles.issue}>
+                {x}
+              </p>
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
   );
 }
