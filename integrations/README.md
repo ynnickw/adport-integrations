@@ -10,7 +10,7 @@
 | [Reporting integrations](reporting/) | Explore editor, spreadsheet, dashboard and workflow tools, including installation instructions and starter templates. |
 | [Zapier](automation/zapier/) | Test the native report action privately or connect through MCP. |
 | [n8n and Activepieces](#n8n-and-activepieces) | Schedule reports in a workflow. |
-| [Assistants](https://github.com/ynnickw/adport/tree/main/integrations/assistants) | Connect Claude, Codex, Antigravity, Hermes or Kiro. |
+| [Assistants](https://github.com/ynnickw/adport/tree/main/plugins) | Connect Claude, Codex, Antigravity, Hermes or Kiro. |
 
 These adapters read advertising data through [Adport](https://adport.dev).
 For key-based connections, use a separate project key with only `tools:read` for each installation.
